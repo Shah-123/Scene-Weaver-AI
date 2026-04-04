@@ -14,3 +14,121 @@ import * as zod from "zod";
 export const HealthCheckResponse = zod.object({
   status: zod.string(),
 });
+
+/**
+ * @summary Generate a video script from a topic
+ */
+export const GenerateScriptBody = zod.object({
+  topic: zod.string(),
+  niche: zod.string().optional(),
+  tone: zod.enum(["educational", "entertaining", "motivational"]).optional(),
+  style: zod
+    .enum(["cinematic", "anime", "illustration", "photorealistic"])
+    .optional(),
+});
+
+export const GenerateScriptResponse = zod.object({
+  title: zod.string(),
+  hook: zod.string(),
+  scenes: zod.array(
+    zod.object({
+      scene_id: zod.number(),
+      narration: zod.string(),
+      visual_prompt: zod.string(),
+      duration_hint_seconds: zod.number(),
+    }),
+  ),
+  cta: zod.string(),
+});
+
+/**
+ * @summary Generate an image for a scene
+ */
+export const GenerateSceneImageBody = zod.object({
+  visual_prompt: zod.string(),
+  style: zod.string().optional(),
+  scene_id: zod.number().optional(),
+});
+
+export const GenerateSceneImageResponse = zod.object({
+  b64_json: zod.string(),
+  mimeType: zod.string(),
+  scene_id: zod.number().optional(),
+});
+
+/**
+ * @summary List all video generation jobs
+ */
+export const ListJobsResponseItem = zod.object({
+  id: zod.number(),
+  topic: zod.string(),
+  niche: zod.string().optional(),
+  tone: zod.string().optional(),
+  style: zod.string().optional(),
+  status: zod.string(),
+  title: zod.string().optional(),
+  script: zod.string().optional(),
+  scene_images: zod.string().optional(),
+  createdAt: zod.string(),
+  updatedAt: zod.string().optional(),
+});
+export const ListJobsResponse = zod.array(ListJobsResponseItem);
+
+/**
+ * @summary Create a new video generation job
+ */
+export const CreateJobBody = zod.object({
+  topic: zod.string(),
+  niche: zod.string().optional(),
+  tone: zod.string().optional(),
+  style: zod.string().optional(),
+});
+
+/**
+ * @summary Get a specific job
+ */
+export const GetJobParams = zod.object({
+  jobId: zod.coerce.number(),
+});
+
+export const GetJobResponse = zod.object({
+  id: zod.number(),
+  topic: zod.string(),
+  niche: zod.string().optional(),
+  tone: zod.string().optional(),
+  style: zod.string().optional(),
+  status: zod.string(),
+  title: zod.string().optional(),
+  script: zod.string().optional(),
+  scene_images: zod.string().optional(),
+  createdAt: zod.string(),
+  updatedAt: zod.string().optional(),
+});
+
+/**
+ * @summary Update a job (status, script, etc.)
+ */
+export const UpdateJobParams = zod.object({
+  jobId: zod.coerce.number(),
+});
+
+export const UpdateJobBody = zod.object({
+  status: zod.string().optional(),
+  title: zod.string().optional(),
+  script: zod.string().optional(),
+  scene_images: zod.string().optional(),
+});
+
+export const UpdateJobResponse = zod.object({
+  id: zod.number(),
+  topic: zod.string(),
+  niche: zod.string().optional(),
+  tone: zod.string().optional(),
+  style: zod.string().optional(),
+  status: zod.string(),
+  title: zod.string().optional(),
+  script: zod.string().optional(),
+  scene_images: zod.string().optional(),
+  createdAt: zod.string(),
+  updatedAt: zod.string().optional(),
+});

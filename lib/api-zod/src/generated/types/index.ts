@@ -6,4 +6,15 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from "./createJobBody";
+export * from "./errorResponse";
+export * from "./generatedImage";
+export * from "./generateImageBody";
+export * from "./generateScriptBody";
+export * from "./generateScriptBodyStyle";
+export * from "./generateScriptBodyTone";
 export * from "./healthStatus";
+export * from "./job";
+export * from "./scene";
+export * from "./updateJobBody";
+export * from "./videoScript";

@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: autoreel
+    description: AutoReel AI video generation operations
 paths:
   /healthz:
     get:
@@ -24,6 +26,137 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /autoreel/generate-script:
+    post:
+      operationId: generateScript
+      tags: [autoreel]
+      summary: Generate a video script from a topic
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateScriptBody"
+      responses:
+        "200":
+          description: Generated script
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoScript"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /autoreel/generate-image:
+    post:
+      operationId: generateSceneImage
+      tags: [autoreel]
+      summary: Generate an image for a scene
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateImageBody"
+      responses:
+        "200":
+          description: Generated image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedImage"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /autoreel/jobs:
+    get:
+      operationId: listJobs
+      tags: [autoreel]
+      summary: List all video generation jobs
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+    post:
+      operationId: createJob
+      tags: [autoreel]
+      summary: Create a new video generation job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateJobBody"
+      responses:
+        "201":
+          description: Created job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
+  /autoreel/jobs/{jobId}:
+    get:
+      operationId: getJob
+      tags: [autoreel]
+      summary: Get a specific job
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Job details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: updateJob
+      tags: [autoreel]
+      summary: Update a job (status, script, etc.)
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateJobBody"
+      responses:
+        "200":
+          description: Updated job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +167,144 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    GenerateScriptBody:
+      type: object
+      properties:
+        topic:
+          type: string
+        niche:
+          type: string
+        tone:
+          type: string
+          enum: [educational, entertaining, motivational]
+        style:
+          type: string
+          enum: [cinematic, anime, illustration, photorealistic]
+      required:
+        - topic
+
+    Scene:
+      type: object
+      properties:
+        scene_id:
+          type: integer
+        narration:
+          type: string
+        visual_prompt:
+          type: string
+        duration_hint_seconds:
+          type: number
+      required:
+        - scene_id
+        - narration
+        - visual_prompt
+        - duration_hint_seconds
+
+    VideoScript:
+      type: object
+      properties:
+        title:
+          type: string
+        hook:
+          type: string
+        scenes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Scene"
+        cta:
+          type: string
+      required:
+        - title
+        - hook
+        - scenes
+        - cta
+
+    GenerateImageBody:
+      type: object
+      properties:
+        visual_prompt:
+          type: string
+        style:
+          type: string
+        scene_id:
+          type: integer
+      required:
+        - visual_prompt
+
+    GeneratedImage:
+      type: object
+      properties:
+        b64_json:
+          type: string
+        mimeType:
+          type: string
+        scene_id:
+          type: integer
+      required:
+        - b64_json
+        - mimeType
+
+    CreateJobBody:
+      type: object
+      properties:
+        topic:
+          type: string
+        niche:
+          type: string
+        tone:
+          type: string
+        style:
+          type: string
+      required:
+        - topic
+
+    UpdateJobBody:
+      type: object
+      properties:
+        status:
+          type: string
+        title:
+          type: string
+        script:
+          type: string
+        scene_images:
+          type: string
+
+    Job:
+      type: object
+      properties:
+        id:
+          type: integer
+        topic:
+          type: string
+        niche:
+          type: string
+        tone:
+          type: string
+        style:
+          type: string
+        status:
+          type: string
+        title:
+          type: string
+        script:
+          type: string
+        scene_images:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - topic
+        - status
+        - createdAt

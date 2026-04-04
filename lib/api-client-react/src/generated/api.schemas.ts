@@ -8,3 +8,87 @@
 export interface HealthStatus {
   status: string;
 }
+
+export interface ErrorResponse {
+  error: string;
+}
+
+export type GenerateScriptBodyTone =
+  (typeof GenerateScriptBodyTone)[keyof typeof GenerateScriptBodyTone];
+
+export const GenerateScriptBodyTone = {
+  educational: "educational",
+  entertaining: "entertaining",
+  motivational: "motivational",
+} as const;
+
+export type GenerateScriptBodyStyle =
+  (typeof GenerateScriptBodyStyle)[keyof typeof GenerateScriptBodyStyle];
+
+export const GenerateScriptBodyStyle = {
+  cinematic: "cinematic",
+  anime: "anime",
+  illustration: "illustration",
+  photorealistic: "photorealistic",
+} as const;
+
+export interface GenerateScriptBody {
+  topic: string;
+  niche?: string;
+  tone?: GenerateScriptBodyTone;
+  style?: GenerateScriptBodyStyle;
+}
+
+export interface Scene {
+  scene_id: number;
+  narration: string;
+  visual_prompt: string;
+  duration_hint_seconds: number;
+}
+
+export interface VideoScript {
+  title: string;
+  hook: string;
+  scenes: Scene[];
+  cta: string;
+}
+
+export interface GenerateImageBody {
+  visual_prompt: string;
+  style?: string;
+  scene_id?: number;
+}
+
+export interface GeneratedImage {
+  b64_json: string;
+  mimeType: string;
+  scene_id?: number;
+}
+
+export interface CreateJobBody {
+  topic: string;
+  niche?: string;
+  tone?: string;
+  style?: string;
+}
+
+export interface UpdateJobBody {
+  status?: string;
+  title?: string;
+  script?: string;
+  scene_images?: string;
+}
+
+export interface Job {
+  id: number;
+  topic: string;
+  niche?: string;
+  tone?: string;
+  style?: string;
+  status: string;
+  title?: string;
+  script?: string;
+  scene_images?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
