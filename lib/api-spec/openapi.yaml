@@ -77,6 +77,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /autoreel/tts:
+    post:
+      operationId: generateTTS
+      tags: [autoreel]
+      summary: Generate text-to-speech audio for a scene narration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateTTSBody"
+      responses:
+        "200":
+          description: Generated audio as base64
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedAudio"
+        "500":
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /autoreel/jobs:
     get:
       operationId: listJobs
@@ -226,6 +251,34 @@ components:
         - hook
         - scenes
         - cta
+
+    GenerateTTSBody:
+      type: object
+      properties:
+        text:
+          type: string
+        voice:
+          type: string
+          enum: [alloy, echo, fable, onyx, nova, shimmer]
+        scene_id:
+          type: integer
+      required:
+        - text
+
+    GeneratedAudio:
+      type: object
+      properties:
+        audio_b64:
+          type: string
+        mimeType:
+          type: string
+        scene_id:
+          type: integer
+        duration_seconds:
+          type: number
+      required:
+        - audio_b64
+        - mimeType
 
     GenerateImageBody:
       type: object

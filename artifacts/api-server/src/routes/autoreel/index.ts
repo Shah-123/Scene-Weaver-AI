@@ -4,6 +4,7 @@ import { jobsTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { ai } from "@workspace/integrations-gemini-ai";
 import { generateImage } from "@workspace/integrations-gemini-ai/image";
+import { textToSpeech } from "@workspace/integrations-openai-ai-server/audio";
 import {
   GenerateScriptBody,
   GenerateSceneImageBody,

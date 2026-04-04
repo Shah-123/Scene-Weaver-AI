@@ -8,11 +8,14 @@
 
 export * from "./createJobBody";
 export * from "./errorResponse";
+export * from "./generatedAudio";
 export * from "./generatedImage";
 export * from "./generateImageBody";
 export * from "./generateScriptBody";
 export * from "./generateScriptBodyStyle";
 export * from "./generateScriptBodyTone";
+export * from "./generateTTSBody";
+export * from "./generateTTSBodyVoice";
 export * from "./healthStatus";
 export * from "./job";
 export * from "./scene";

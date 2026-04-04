@@ -57,6 +57,24 @@ export const GenerateSceneImageResponse = zod.object({
 });
 
 /**
+ * @summary Generate text-to-speech audio for a scene narration
+ */
+export const GenerateTTSBody = zod.object({
+  text: zod.string(),
+  voice: zod
+    .enum(["alloy", "echo", "fable", "onyx", "nova", "shimmer"])
+    .optional(),
+  scene_id: zod.number().optional(),
+});
+
+export const GenerateTTSResponse = zod.object({
+  audio_b64: zod.string(),
+  mimeType: zod.string(),
+  scene_id: zod.number().optional(),
+  duration_seconds: zod.number().optional(),
+});
+
+/**
  * @summary List all video generation jobs
  */
 export const ListJobsResponseItem = zod.object({

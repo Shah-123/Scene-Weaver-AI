@@ -21,6 +21,8 @@ import type {
   ErrorResponse,
   GenerateImageBody,
   GenerateScriptBody,
+  GenerateTTSBody,
+  GeneratedAudio,
   GeneratedImage,
   HealthStatus,
   Job,
@@ -283,6 +285,92 @@ export const useGenerateSceneImage = <
   TContext
 > => {
   return useMutation(getGenerateSceneImageMutationOptions(options));
+};
+
+/**
+ * @summary Generate text-to-speech audio for a scene narration
+ */
+export const getGenerateTTSUrl = () => {
+  return `/api/autoreel/tts`;
+};
+
+export const generateTTS = async (
+  generateTTSBody: GenerateTTSBody,
+  options?: RequestInit,
+): Promise<GeneratedAudio> => {
+  return customFetch<GeneratedAudio>(getGenerateTTSUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(generateTTSBody),
+  });
+};
+
+export const getGenerateTTSMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateTTS>>,
+    TError,
+    { data: BodyType<GenerateTTSBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof generateTTS>>,
+  TError,
+  { data: BodyType<GenerateTTSBody> },
+  TContext
+> => {
+  const mutationKey = ["generateTTS"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof generateTTS>>,
+    { data: BodyType<GenerateTTSBody> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return generateTTS(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GenerateTTSMutationResult = NonNullable<
+  Awaited<ReturnType<typeof generateTTS>>
+>;
+export type GenerateTTSMutationBody = BodyType<GenerateTTSBody>;
+export type GenerateTTSMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Generate text-to-speech audio for a scene narration
+ */
+export const useGenerateTTS = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof generateTTS>>,
+    TError,
+    { data: BodyType<GenerateTTSBody> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof generateTTS>>,
+  TError,
+  { data: BodyType<GenerateTTSBody> },
+  TContext
+> => {
+  return useMutation(getGenerateTTSMutationOptions(options));
 };
 
 /**

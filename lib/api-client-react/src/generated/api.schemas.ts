@@ -53,6 +53,31 @@ export interface VideoScript {
   cta: string;
 }
 
+export type GenerateTTSBodyVoice =
+  (typeof GenerateTTSBodyVoice)[keyof typeof GenerateTTSBodyVoice];
+
+export const GenerateTTSBodyVoice = {
+  alloy: "alloy",
+  echo: "echo",
+  fable: "fable",
+  onyx: "onyx",
+  nova: "nova",
+  shimmer: "shimmer",
+} as const;
+
+export interface GenerateTTSBody {
+  text: string;
+  voice?: GenerateTTSBodyVoice;
+  scene_id?: number;
+}
+
+export interface GeneratedAudio {
+  audio_b64: string;
+  mimeType: string;
+  scene_id?: number;
+  duration_seconds?: number;
+}
+
 export interface GenerateImageBody {
   visual_prompt: string;
   style?: string;
