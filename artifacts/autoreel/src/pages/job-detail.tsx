@@ -1,9 +1,9 @@
 import { useGetJob, getGetJobQueryKey } from "@workspace/api-client-react";
 import { useParams, Link } from "wouter";
 import { motion } from "framer-motion";
-import { Loader2, ArrowLeft, Film, Volume2, VolumeX, Play, CheckCircle2, Clock } from "lucide-react";
+import { Loader2, ArrowLeft, Film, Volume2, VolumeX, Play, CheckCircle2, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useState } from "react";
+import { useState, useRef } from "react";
 
 type Scene = {
   scene_id: number;
@@ -26,6 +26,34 @@ export function JobDetail() {
   });
   const [speakingSceneId, setSpeakingSceneId] = useState<number | null>(null);
   const [isSpeakingAll, setIsSpeakingAll] = useState(false);
+  const isSpeakingAllRef = useRef(false);
+  const [isStitching, setIsStitching] = useState(false);
+  const [stitchError, setStitchError] = useState<string | null>(null);
+  const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+
+  const downloadVideo = async () => {
+    if (!jobId || isStitching) return;
+    setIsStitching(true);
+    setStitchError(null);
+    try {
+      const res = await fetch(`/api/autoreel/jobs/${jobId}/stitch`, { method: "POST" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json.error ?? `Server error ${res.status}`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `autoreel-job-${jobId}.mp4`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setStitchError(err instanceof Error ? err.message : "Failed to stitch video");
+    } finally {
+      setIsStitching(false);
+    }
+  };
 
   const script = job?.script ? (() => {
     try { return JSON.parse(job.script); } catch { return null; }
@@ -47,6 +75,7 @@ export function JobDetail() {
     utterance.onend = () => setSpeakingSceneId(null);
     setSpeakingSceneId(sceneId);
     window.speechSynthesis.speak(utterance);
+    currentUtteranceRef.current = utterance;
   };
 
   const playAll = async () => {
@@ -54,20 +83,43 @@ export function JobDetail() {
     if (isSpeakingAll) {
       window.speechSynthesis.cancel();
       setIsSpeakingAll(false);
+      isSpeakingAllRef.current = false;
       setSpeakingSceneId(null);
       return;
     }
+    
     setIsSpeakingAll(true);
+    isSpeakingAllRef.current = true;
+    
     for (const scene of script.scenes) {
+      if (!isSpeakingAllRef.current) break;
+      
+      // Check if we should still be speaking (in case Stop was clicked during the previous scene)
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+      
       setSpeakingSceneId(scene.scene_id);
       await new Promise<void>((resolve) => {
         const u = new SpeechSynthesisUtterance(scene.narration);
         u.rate = 1.1;
-        u.onend = () => resolve();
+        
+        // Critical: Store reference to prevent garbage collection
+        currentUtteranceRef.current = u;
+        
+        u.onend = () => {
+          currentUtteranceRef.current = null;
+          resolve();
+        };
+        u.onerror = () => {
+          currentUtteranceRef.current = null;
+          resolve();
+        };
+        
         window.speechSynthesis.speak(u);
       });
     }
+    
     setIsSpeakingAll(false);
+    isSpeakingAllRef.current = false;
     setSpeakingSceneId(null);
   };
 
@@ -94,16 +146,34 @@ export function JobDetail() {
           )}
         </div>
         {script?.scenes?.length > 0 && (
-          <Button
-            data-testid="button-play-all-detail"
-            variant="outline"
-            size="sm"
-            onClick={playAll}
-            className="border-primary/30 text-primary hover:bg-primary/10"
-          >
-            {isSpeakingAll ? <VolumeX size={14} className="mr-1" /> : <Play size={14} className="mr-1" />}
-            {isSpeakingAll ? "Stop" : "Play All"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              data-testid="button-play-all-detail"
+              variant="outline"
+              size="sm"
+              onClick={playAll}
+              className="border-primary/30 text-primary hover:bg-primary/10"
+            >
+              {isSpeakingAll ? <VolumeX size={14} className="mr-1" /> : <Play size={14} className="mr-1" />}
+              {isSpeakingAll ? "Stop" : "Play All"}
+            </Button>
+            {sceneImages.length === script.scenes.length && (
+              <Button
+                data-testid="button-download-video"
+                size="sm"
+                onClick={downloadVideo}
+                disabled={isStitching}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-60"
+              >
+                {isStitching
+                  ? <><Loader2 size={14} className="mr-1 animate-spin" /> Stitching…</>
+                  : <><Download size={14} className="mr-1" /> Download Video</>}
+              </Button>
+            )}
+          </div>
+        )}
+        {stitchError && (
+          <p className="text-red-400 text-xs mt-1">{stitchError}</p>
         )}
       </div>
 

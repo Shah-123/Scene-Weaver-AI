@@ -1,16 +1,12 @@
 import { GoogleGenAI, Modality } from "@google/genai";
 
 export const ai = new GoogleGenAI({
-  apiKey: process.env.AI_INTEGRATIONS_GEMINI_API_KEY,
-  httpOptions: {
-    apiVersion: "",
-    baseUrl: process.env.AI_INTEGRATIONS_GEMINI_BASE_URL,
-  },
+  apiKey: process.env.GEMINI_API_KEY,
 });
 
 /**
  * Generate an image and return as base64 data URL.
- * Uses gemini-2.5-flash-image model via Replit AI Integrations.
+ * Defaults to 'gemini-1.5-flash' for image generation if supported by the model configuration.
  */
 export async function generateImage(prompt: string): Promise<string> {
   const response = await ai.models.generateContent({

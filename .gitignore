@@ -56,7 +56,6 @@ Thumbs.db
 
 # Local Development / Scratch files
 /scratch/
-/artifacts/
 /.agents/
 
 # Agentic tool cache

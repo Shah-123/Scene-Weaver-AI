@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   useGenerateScript,
@@ -58,6 +58,8 @@ export function Home() {
   const [errorMsg, setErrorMsg] = useState("");
   const [speakingSceneId, setSpeakingSceneId] = useState<number | null>(null);
   const [isSpeakingAll, setIsSpeakingAll] = useState(false);
+  const isSpeakingAllRef = useRef(false);
+  const currentUtteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
 
   const generateScript = useGenerateScript();
   const generateImage = useGenerateSceneImage();
@@ -129,6 +131,7 @@ export function Home() {
     utterance.onend = () => setSpeakingSceneId(null);
     setSpeakingSceneId(sceneId);
     window.speechSynthesis.speak(utterance);
+    currentUtteranceRef.current = utterance;
   };
 
   const playAllNarrations = async () => {
@@ -136,21 +139,41 @@ export function Home() {
     if (isSpeakingAll) {
       window.speechSynthesis.cancel();
       setIsSpeakingAll(false);
+      isSpeakingAllRef.current = false;
       setSpeakingSceneId(null);
       return;
     }
+    
     setIsSpeakingAll(true);
+    isSpeakingAllRef.current = true;
+    
     for (const scene of script.scenes) {
-      if (!isSpeakingAll) break;
+      if (!isSpeakingAllRef.current) break;
+      
+      if (window.speechSynthesis.paused) window.speechSynthesis.resume();
       setSpeakingSceneId(scene.scene_id);
+      
       await new Promise<void>((resolve) => {
         const utterance = new SpeechSynthesisUtterance(scene.narration);
         utterance.rate = 1.1;
-        utterance.onend = () => resolve();
+        
+        currentUtteranceRef.current = utterance;
+        
+        utterance.onend = () => {
+          currentUtteranceRef.current = null;
+          resolve();
+        };
+        utterance.onerror = () => {
+          currentUtteranceRef.current = null;
+          resolve();
+        };
+        
         window.speechSynthesis.speak(utterance);
       });
     }
+    
     setIsSpeakingAll(false);
+    isSpeakingAllRef.current = false;
     setSpeakingSceneId(null);
   };
 
