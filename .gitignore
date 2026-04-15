@@ -47,3 +47,19 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+
+# Sensitive Environment Variables
+.env
+.env.*
+!.env.example
+
+# Local Development / Scratch files
+/scratch/
+/artifacts/
+/.agents/
+
+# Agentic tool cache
+.local/
+.cache/
+
