@@ -157,8 +157,24 @@ export async function voiceChatStream(
   })();
 }
 
-/** Text-to-Speech using gpt-audio. */
+/** Standard OpenAI Text-to-Speech using tts-1. */
 export async function textToSpeech(
+  text: string,
+  voice: "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer" = "alloy",
+  format: "mp3" | "opus" | "aac" | "flac" | "wav" | "pcm" = "mp3"
+): Promise<Buffer> {
+  const response = await openai.audio.speech.create({
+    model: "tts-1",
+    voice,
+    input: text,
+    response_format: format,
+  });
+  const arrayBuffer = await response.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+/** Text-to-Speech using experimental gpt-audio model. */
+export async function textToSpeechGPT(
   text: string,
   voice: "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer" = "alloy",
   format: "wav" | "mp3" | "flac" | "opus" | "pcm16" = "wav"

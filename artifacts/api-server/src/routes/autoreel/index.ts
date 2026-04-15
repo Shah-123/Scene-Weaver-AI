@@ -329,9 +329,6 @@ router.patch("/jobs/:jobId", async (req, res) => {
 // Video stitching
 // ---------------------------------------------------------------------------
 
-/**
- * Runs an ffmpeg command as a child process and returns a promise.
- */
 function ffmpeg(args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const proc = spawn("ffmpeg", args, { stdio: ["ignore", "ignore", "pipe"] });
@@ -343,6 +340,28 @@ function ffmpeg(args: string[]): Promise<void> {
     proc.on("error", (err) =>
       reject(new Error(`ffmpeg not found. Install FFmpeg and add it to PATH.\n${err.message}`)),
     );
+  });
+}
+
+/**
+ * Uses ffprobe to get the duration of a media file in seconds.
+ */
+function getMediaDuration(filePath: string): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const proc = spawn("ffprobe", [
+      "-v", "error",
+      "-show_entries", "format=duration",
+      "-of", "default=noprint_wrappers=1:nokey=1",
+      filePath,
+    ]);
+    let output = "";
+    proc.stdout.on("data", (d) => (output += d.toString()));
+    proc.on("close", (code) => {
+      const duration = parseFloat(output.trim());
+      if (code === 0 && !isNaN(duration)) resolve(duration);
+      else reject(new Error(`ffprobe error getting duration for ${filePath}`));
+    });
+    proc.on("error", (err) => reject(err));
   });
 }
 
@@ -360,6 +379,7 @@ function ffmpeg(args: string[]): Promise<void> {
 router.post("/jobs/:jobId/stitch", async (req, res) => {
   const jobId = Number(req.params.jobId);
   const tmpDir = path.join(os.tmpdir(), `autoreel-job-${jobId}-${Date.now()}`);
+  const TRANSITION_DURATION = 0.5; // 0.5s crossfade
 
   try {
     // 1. Load job from DB
@@ -392,7 +412,7 @@ router.post("/jobs/:jobId/stitch", async (req, res) => {
     fs.mkdirSync(tmpDir, { recursive: true });
     req.log.info({ jobId, tmpDir }, "Stitching video — saving scene assets");
 
-    const clipPaths: string[] = [];
+    const clips: Array<{ path: string; vDuration: number }> = [];
 
     // 3. Per-scene: save image + generate TTS audio + create clip
     for (const scene of script.scenes) {
@@ -409,15 +429,13 @@ router.post("/jobs/:jobId/stitch", async (req, res) => {
       // Save the base64 image as PNG
       fs.writeFileSync(imagePath, Buffer.from(sceneImage.b64_json, "base64"));
 
-      // Generate TTS narration (WAV)
-      req.log.info({ scene_id: scene.scene_id }, "Generating TTS narration");
+      // Generate TTS narration (WAV) using standard tts-1
+      req.log.info({ scene_id: scene.scene_id, voice: "onyx" }, "Generating OpenAI TTS-1 narration");
+      // Use "onyx" by default as requested/standard
       const audioBuffer = await textToSpeech(scene.narration, "onyx", "wav");
       fs.writeFileSync(audioPath, audioBuffer);
 
       // Combine image + audio into a vertical MP4 clip
-      // -loop 1      : loop single still image
-      // -shortest     : end when audio ends
-      // scale+pad     : fit image into 1080x1920 with black bars if needed
       await ffmpeg([
         "-y",
         "-loop", "1",
@@ -429,42 +447,71 @@ router.post("/jobs/:jobId/stitch", async (req, res) => {
         "-b:a", "192k",
         "-pix_fmt", "yuv420p",
         "-vf", "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black",
-        "-r", "24",
+        "-r", "30", // Consistent 30fps for transitions
         "-shortest",
         clipPath,
       ]);
 
-      clipPaths.push(clipPath);
-      req.log.info({ scene_id: scene.scene_id }, "Scene clip created");
+      const duration = await getMediaDuration(clipPath);
+      clips.push({ path: clipPath, vDuration: duration });
+      req.log.info({ scene_id: scene.scene_id, duration }, "Scene clip created");
     }
 
-    if (clipPaths.length === 0) {
+    if (clips.length === 0) {
       res.status(400).json({ error: "No scene clips could be created" });
       return;
     }
 
-    // 4. Write ffmpeg concat list
-    const concatFile = path.join(tmpDir, "filelist.txt");
-    fs.writeFileSync(
-      concatFile,
-      clipPaths.map((p) => `file '${p.replace(/\\/g, "/")}'`).join("\n"),
-    );
-
-    // 5. Concatenate all clips into final video
+    // 4. Implement transitions using filter_complex
+    // We only apply transitions if more than 1 clip
     const outputPath = path.join(tmpDir, `autoreel-${jobId}.mp4`);
-    req.log.info({ clipCount: clipPaths.length }, "Concatenating clips");
-    await ffmpeg([
-      "-y",
-      "-f", "concat",
-      "-safe", "0",
-      "-i", concatFile,
-      "-c", "copy",
-      outputPath,
-    ]);
+    
+    if (clips.length === 1) {
+       fs.copyFileSync(clips[0].path, outputPath);
+    } else {
+      req.log.info({ clipCount: clips.length }, "Applying transitions and stitching video");
+      
+      const args: string[] = ["-y"];
+      clips.forEach(c => {
+        args.push("-i", c.path);
+      });
 
-    req.log.info({ outputPath }, "Video stitch complete");
+      let filterComplex = "";
+      let lastVideoLabel = "0:v";
+      let lastAudioLabel = "0:a";
+      let currentOffset = 0;
 
-    // 6. Stream the final video back as a download
+      for (let i = 1; i < clips.length; i++) {
+        // Offset for the next transition is cumulative: 
+        // end time of previous combined stream - TRANSITION_DURATION
+        currentOffset += clips[i-1].vDuration - TRANSITION_DURATION;
+        
+        const nextVideoLabel = `v_trans_${i}`;
+        const nextAudioLabel = `a_trans_${i}`;
+        
+        filterComplex += `[${lastVideoLabel}][${i}:v]xfade=transition=fade:duration=${TRANSITION_DURATION}:offset=${currentOffset.toFixed(3)}[${nextVideoLabel}];`;
+        filterComplex += `[${lastAudioLabel}][${i}:a]acrossfade=d=${TRANSITION_DURATION}[${nextAudioLabel}];`;
+        
+        lastVideoLabel = nextVideoLabel;
+        lastAudioLabel = nextAudioLabel;
+      }
+
+      await ffmpeg([
+        ...args,
+        "-filter_complex", filterComplex,
+        "-map", `[${lastVideoLabel}]`,
+        "-map", `[${lastAudioLabel}]`,
+        "-c:v", "libx264",
+        "-preset", "veryfast", // Balance speed/quality
+        "-c:a", "aac",
+        "-b:a", "192k",
+        outputPath,
+      ]);
+    }
+
+    req.log.info({ outputPath }, "Video stitch with transitions complete");
+
+    // 5. Stream the final video back as a download
     res.setHeader("Content-Type", "video/mp4");
     res.setHeader(
       "Content-Disposition",
